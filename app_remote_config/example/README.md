@@ -1,17 +1,30 @@
-# example
+# App Remote Config Example
 
-A new Flutter project.
+This example demonstrates how to integrate `app_remote_config` with the **Cubit** state management pattern.
 
-## Getting Started
+## Key Components
 
-This project is a starting point for a Flutter application.
+### 1. RemoteConfigCubit
+Located in `lib/cubit/remote_config_cubit.dart`, this Cubit:
+- Initializes the remote config listener.
+- Handles real-time updates using `watchConfig()`.
+- Uses `RemoteConfigStartupStatus` to track whether the app needs maintenance or an update.
 
-A few resources to get you started if this is your first Flutter project:
+### 2. RemoteConfigState
+Located in `lib/cubit/remote_config_state.dart`, this state uses **Freezed** to store:
+- `config`: The current `AppConfig` object.
+- `status`: The current `RemoteConfigStartupStatus` (ready, maintenance, forceUpdate, softUpdate).
+- `isLoading`: A boolean for UI loading indicators.
+- `errorMessage`: Captured errors during fetch.
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+### 3. RemoteConfigStatusHandler
+The example shows how to wrap your `MaterialApp`'s builder with `RemoteConfigStatusHandler`. This widget listens to the Cubit's state and automatically displays:
+- A full-screen maintenance blocker.
+- A non-dismissible force update dialog.
+- A dismissible soft update nudge.
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## How to run
+1. Ensure you have a Firebase project set up.
+2. Add your `google-services.json` (Android) or `GoogleService-Info.plist` (iOS) to the respective folders.
+3. Configure the Remote Config keys in the Firebase Console as described in the [root README](../README.md).
+4. Run `flutter run`.

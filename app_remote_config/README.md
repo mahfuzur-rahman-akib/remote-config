@@ -41,6 +41,22 @@ Configure the following keys in your Firebase Remote Config console.
 | `update_url_android` | String | "" | Play Store link |
 | `update_url_ios` | String | "" | App Store link |
 
+### Remote Config Startup Status
+
+The `RemoteConfigStartupStatus` enum is a critical part of the package that summarizes the app's operational state based on the fetched configuration and the current app version.
+
+#### Why is it needed?
+It centralizes the complex logic of:
+- Checking if maintenance mode is enabled.
+- Comparing the current app version against the minimum supported version (Force Update).
+- Comparing the current app version against the latest available version (Soft Update).
+
+Instead of handling these checks manually in your UI or BLoC, the package provides a single status that tells you exactly how to proceed.
+
+#### When to use it?
+- **During Startup**: Call `checkStartup(version)` to determine if the user should be blocked by a maintenance screen or forced to update before reaching the home screen.
+- **During Runtime**: Use `watchConfig()` to listen for real-time changes. If a developer enables maintenance mode in the Firebase Console, the status will change immediately, allowing you to react dynamically.
+
 ---
 
 ## 3. Usage
@@ -65,44 +81,58 @@ void main() async {
 
 ### Option A: Using BLoC/Cubit (Recommended)
 
-Delegate the startup logic to `AppRemoteConfig.instance`. Use `RemoteConfigStatusHandler` to manage the UI dialogs.
+Manage your remote config state using a Cubit. This allows you to handle loading states, errors, and real-time updates cleanly.
+
+#### Sample State (Freezed):
+
+```dart
+@freezed
+class RemoteConfigState with _$RemoteConfigState {
+  const factory RemoteConfigState({
+    AppConfig? config,
+    @Default(RemoteConfigStartupStatus.ready) RemoteConfigStartupStatus status,
+    @Default(false) bool isLoading,
+    String? errorMessage,
+  }) = _RemoteConfigState;
+}
+```
 
 #### Sample Cubit Code:
 
 ```dart
 class RemoteConfigCubit extends Cubit<RemoteConfigState> {
-  RemoteConfigCubit() : super(const RemoteConfigState());
-  StreamSubscription? _subscription;
+  StreamSubscription<AppConfig>? _configSubscription;
+  final String currentVersion;
 
-  Future<void> init() async {
-    emit(state.copyWith(status: const Loading()));
+  RemoteConfigCubit({required this.currentVersion}) : super(const RemoteConfigState()) {
+    _init();
+  }
 
+  void _init() {
+    // Watch for config changes (initial fetch + realtime updates)
+    _configSubscription = AppRemoteConfig.instance.watchConfig().listen(
+      (config) async {
+        emit(state.copyWith(config: config, isLoading: true));
+        await _checkStartupStatus(config);
+      },
+      onError: (error) {
+        emit(state.copyWith(errorMessage: error.toString(), isLoading: false));
+      },
+    );
+  }
+
+  Future<void> _checkStartupStatus(AppConfig config) async {
     try {
-      final packageInfo = await PackageInfo.fromPlatform();
-      final version = packageInfo.version;
-
-      // 1. Initial check (Maintenance/Updates)
-      final result = await AppRemoteConfig.instance.checkStartup(version);
-      emit(state.copyWith(
-        status: const Success(),
-        config: result.config,
-        startupStatus: result.status,
-      ));
-
-      // 2. Watch for realtime updates
-      _subscription?.cancel();
-      _subscription = AppRemoteConfig.instance.watchConfig().listen((_) async {
-        final update = await AppRemoteConfig.instance.checkStartup(version);
-        emit(state.copyWith(config: update.config, startupStatus: update.status));
-      });
+      final result = await AppRemoteConfig.instance.checkStartup(currentVersion);
+      emit(state.copyWith(status: result.status, isLoading: false, errorMessage: null));
     } catch (e) {
-      emit(state.copyWith(status: const Failure()));
+      emit(state.copyWith(status: RemoteConfigStartupStatus.ready, isLoading: false));
     }
   }
 
   @override
   Future<void> close() {
-    _subscription?.cancel();
+    _configSubscription?.cancel();
     return super.close();
   }
 }
@@ -110,20 +140,22 @@ class RemoteConfigCubit extends Cubit<RemoteConfigState> {
 
 #### Global UI Integration:
 
+Use `RemoteConfigStatusHandler` at the root of your app to automatically show maintenance or update dialogs based on the `status`.
+
 ```dart
-MaterialApp.router(
+MaterialApp(
   builder: (context, child) {
     return BlocBuilder<RemoteConfigCubit, RemoteConfigState>(
       builder: (context, state) {
         return RemoteConfigStatusHandler(
-          status: state.startupStatus,
+          status: state.status,
           config: state.config,
-          navigatorKey: rootNavigatorKey,
           child: child!,
         );
       },
     );
   },
+  home: const HomeScreen(),
 );
 ```
 
