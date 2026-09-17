@@ -5,19 +5,23 @@ import '../domain/repositories/remote_config_repository.dart';
 import '../domain/services/remote_config_startup_service.dart';
 import '../core/utils/update_checker.dart';
 
-/// Internal glue between the repository, the realtime listener, and the
-/// public facade. Not exported — consumers never construct this directly.
-class RemoteConfigCore {
+/// Internal orchestrator that coordinates between data repositories, 
+/// realtime listeners, and the public facade.
+///
+/// This class is not part of the public API and should not be used directly
+/// by consumers.
+class RemoteConfigOrchestrator {
   final RemoteConfigRepository repository;
   final FirebaseRemoteConfigDataSource? _dataSource;
   final _controller = StreamController<AppConfig>.broadcast();
   StreamSubscription? _rcUpdateSub;
 
-  RemoteConfigCore(
+  RemoteConfigOrchestrator(
     this.repository, {
     FirebaseRemoteConfigDataSource? dataSource,
   }) : _dataSource = dataSource;
 
+  /// Initializes the orchestrator and starts listening for realtime updates.
   Future<AppConfig> init() async {
     final config = await repository.fetchConfig();
     if (!_controller.isClosed) _controller.add(config);
@@ -27,21 +31,19 @@ class RemoteConfigCore {
 
   void _listenForRealtimeUpdates() {
     final ds = _dataSource;
-    if (ds == null) return; // fake/test repos have no live data source
+    if (ds == null) return;
+    
     _rcUpdateSub = ds.onConfigUpdated.listen(
       (update) async {
         try {
-          // Explicitly pass updated keys to force activation or reload accurately
           await ds.activateUpdatedConfig();
-          // Always invoke repository.fetchConfig to reload fresh values from cache model
           final config = await repository.fetchConfig();
           if (!_controller.isClosed) _controller.add(config);
         } catch (_) {
-          // A dropped realtime update shouldn't crash the app.
+          // Real-time update failure should not be fatal.
         }
       },
       onError: (error) {
-        // Re-establish real-time updates subscription if dropped due to network hiccups
         _rcUpdateSub?.cancel();
         Future.delayed(const Duration(seconds: 5), () {
           _listenForRealtimeUpdates();
@@ -51,17 +53,20 @@ class RemoteConfigCore {
     );
   }
 
+  /// Manually refreshes the configuration.
   Future<AppConfig> refresh() async {
     final config = await repository.fetchConfig();
     if (!_controller.isClosed) _controller.add(config);
     return config;
   }
 
+  /// Returns a stream of configuration updates.
   Stream<AppConfig> watchConfig() async* {
     yield repository.config;
     yield* _controller.stream;
   }
 
+  /// Evaluates the startup status based on the current configuration and version.
   Future<RemoteConfigStartupResult> checkStartup(String currentVersion) {
     final service = RemoteConfigStartupService(
       repository: repository,
@@ -71,6 +76,7 @@ class RemoteConfigCore {
     return service.checkStatus();
   }
 
+  /// Releases resources used by the orchestrator.
   void dispose() {
     _rcUpdateSub?.cancel();
     _controller.close();

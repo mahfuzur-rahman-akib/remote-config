@@ -1,16 +1,26 @@
 import 'package:flutter/material.dart';
-import '../app_remote_config_facade.dart';
-import '../domain/entities/app_config.dart';
-import '../domain/services/remote_config_startup_service.dart';
-import 'remote_config_ui_helper.dart';
+import '../../domain/entities/app_config.dart';
+import '../../domain/services/remote_config_startup_service.dart';
+import '../helpers/remote_config_ui_helper.dart';
 
-class RemoteConfigStatusHandler extends StatefulWidget {
+/// A widget that "gates" the application flow based on the remote configuration.
+///
+/// It automatically displays maintenance or update dialogs when the 
+/// [status] indicates that the user should be blocked or notified.
+class RemoteConfigGate extends StatefulWidget {
+  /// The current startup status determined by the Remote Config service.
   final RemoteConfigStartupStatus status;
+
+  /// The current application configuration.
   final AppConfig? config;
+
+  /// The navigator key used to show dialogs.
   final GlobalKey<NavigatorState> navigatorKey;
+
+  /// The widget to display if no gating is required.
   final Widget child;
 
-  const RemoteConfigStatusHandler({
+  const RemoteConfigGate({
     super.key,
     required this.status,
     this.config,
@@ -19,15 +29,14 @@ class RemoteConfigStatusHandler extends StatefulWidget {
   });
 
   @override
-  State<RemoteConfigStatusHandler> createState() =>
-      _RemoteConfigStatusHandlerState();
+  State<RemoteConfigGate> createState() => _RemoteConfigGateState();
 }
 
-class _RemoteConfigStatusHandlerState extends State<RemoteConfigStatusHandler> {
+class _RemoteConfigGateState extends State<RemoteConfigGate> {
   bool _isDialogShowing = false;
 
   @override
-  void didUpdateWidget(RemoteConfigStatusHandler oldWidget) {
+  void didUpdateWidget(RemoteConfigGate oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.status != widget.status || oldWidget.config != widget.config) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _handleStatus());
@@ -37,7 +46,6 @@ class _RemoteConfigStatusHandlerState extends State<RemoteConfigStatusHandler> {
   @override
   void initState() {
     super.initState();
-    // Use addPostFrameCallback to ensure the navigator is ready
     WidgetsBinding.instance.addPostFrameCallback((_) => _handleStatus());
   }
 
@@ -45,7 +53,6 @@ class _RemoteConfigStatusHandlerState extends State<RemoteConfigStatusHandler> {
     final ctx = widget.navigatorKey.currentState?.context;
     if (ctx == null || widget.config == null) return;
 
-    // Pop any existing remote config dialog before showing a new one
     if (_isDialogShowing) {
       Navigator.of(ctx, rootNavigator: true).pop();
       _isDialogShowing = false;

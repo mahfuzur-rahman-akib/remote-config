@@ -1,18 +1,34 @@
 import '../../core/utils/update_checker.dart';
 import '../entities/app_config.dart';
-import '../entities/maintenance_config.dart';
-import '../entities/update_config.dart';
 import '../repositories/remote_config_repository.dart';
 
-enum RemoteConfigStartupStatus { maintenance, forceUpdate, softUpdate, ready }
+/// The status of the application at startup based on the remote configuration.
+enum RemoteConfigStartupStatus {
+  /// The application is under maintenance and access should be blocked.
+  maintenance,
 
+  /// A mandatory update is required to continue using the application.
+  forceUpdate,
+
+  /// A new version is available, but the user can choose to continue on the current one.
+  softUpdate,
+
+  /// The application is ready to be used.
+  ready
+}
+
+/// The result of a startup check, containing the status and the configuration used.
 class RemoteConfigStartupResult {
+  /// The startup status.
   final RemoteConfigStartupStatus status;
+
+  /// The application configuration.
   final AppConfig config;
 
   const RemoteConfigStartupResult(this.status, this.config);
 }
 
+/// Service that evaluates the operational status of the application during startup.
 class RemoteConfigStartupService {
   final RemoteConfigRepository repository;
   final String currentVersion;
@@ -24,6 +40,7 @@ class RemoteConfigStartupService {
     UpdateChecker updateChecker = const UpdateChecker(),
   }) : _updateChecker = updateChecker;
 
+  /// Evaluates the startup status by checking maintenance mode and update requirements.
   Future<RemoteConfigStartupResult> checkStatus() async {
     try {
       final config = await repository.fetchConfig();

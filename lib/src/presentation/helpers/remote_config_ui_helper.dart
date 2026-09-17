@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
-import '../domain/entities/maintenance_config.dart';
-import '../domain/entities/update_config.dart';
+import '../../domain/entities/maintenance_config.dart';
+import '../../domain/entities/update_config.dart';
 
+/// Helper class for displaying standard Remote Config related UI elements.
 class RemoteConfigUIHelper {
   const RemoteConfigUIHelper._();
 
+  /// Displays a non-dismissible dialog indicating the app is under maintenance.
   static Future<void> showMaintenanceDialog(
     BuildContext context,
     MaintenanceConfig config,
@@ -13,8 +15,8 @@ class RemoteConfigUIHelper {
     return showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (context) => WillPopScope(
-        onWillPop: () async => false,
+      builder: (context) => PopScope(
+        canPop: false,
         child: AlertDialog(
           title: Text(config.title),
           content: Text(config.message),
@@ -23,6 +25,10 @@ class RemoteConfigUIHelper {
     );
   }
 
+  /// Displays a dialog prompting the user to update the application.
+  ///
+  /// [isForceUpdate] determines if the user can dismiss the dialog.
+  /// [onStayOnVersion] is called if the user chooses to dismiss a soft update.
   static Future<void> showUpdateDialog(
     BuildContext context, {
     required UpdateConfig config,
@@ -32,8 +38,8 @@ class RemoteConfigUIHelper {
     return showDialog(
       context: context,
       barrierDismissible: !isForceUpdate,
-      builder: (context) => WillPopScope(
-        onWillPop: () async => !isForceUpdate,
+      builder: (context) => PopScope(
+        canPop: !isForceUpdate,
         child: AlertDialog(
           title: Text(config.title),
           content: Text(config.message),

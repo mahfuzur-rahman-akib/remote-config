@@ -49,7 +49,7 @@ class MyApp extends StatelessWidget {
               );
             }
 
-            return RemoteConfigStatusHandler(
+            return RemoteConfigGate(
               status: state.status,
               config: state.config,
               navigatorKey: navigatorKey,
@@ -82,6 +82,7 @@ class MyHomePage extends StatelessWidget {
   Widget build(BuildContext context) {
     final maintenance = config.maintenance;
     final update = config.update;
+    final review = config.review;
 
     return Scaffold(
       appBar: AppBar(
@@ -142,6 +143,50 @@ class MyHomePage extends StatelessWidget {
                     Text('Latest Version: ${update.latestVersion}'),
                     Text('Title: ${update.title}'),
                     Text('Message: ${update.message}'),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16.0),
+                key: const ValueKey('review_card'),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Review Feature',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    const Divider(),
+                    Text('Enabled: ${review.enabled}'),
+                    Text('Min Good Sessions: ${review.minGoodSessions}'),
+                    Text('Max Bad Sessions: ${review.maxBadSessions}'),
+                    Text('Cooldown Days: ${review.cooldownDays}'),
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        icon: const Icon(Icons.star_rate),
+                        label: const Text('Record Good Session'),
+                        onPressed: () async {
+                          final triggered = await AppRemoteConfig.instance
+                              .recordGoodSession(context);
+                          if (!triggered) {
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Good session recorded. Threshold not reached yet.',
+                                  ),
+                                ),
+                              );
+                            }
+                          }
+                        },
+                      ),
+                    ),
                   ],
                 ),
               ),
