@@ -50,18 +50,51 @@ Configure the following keys in your Firebase Remote Config console:
 | :--- | :--- | :--- | :--- |
 | `maintenance_enabled` | Boolean | `false` | Enable/Disable maintenance mode |
 | `maintenance_title` | String | "Under Maintenance" | Title shown in maintenance UI |
-| `maintenance_message` | String | "..." | Message shown in maintenance UI |
+| `maintenance_message` | String | "We are currently performing maintenance..." | Message shown in maintenance UI |
 | `force_update` | Boolean | `false` | Manually trigger a mandatory update |
 | `minimum_supported_version` | String | "1.0.0" | Version (x.y.z) required to run |
-| `latest_version` | String | "1.0.0" | Latest version for soft updates |
+| `latest_version` | String | "3.0.0" | Latest version for soft updates |
+| `update_title` | String | "Update Required" | Title shown in update nudge |
+| `update_message` | String | "A newer version of the app is available." | Message shown in update nudge |
+| `update_url_android` | String | "https://play.google.com/store/apps/details?id=com.technonext.envelopesaving" | Play Store URL |
+| `update_url_ios` | String | "https://apps.apple.com/app/idYOUR_ID" | App Store URL |
 
 ### In-App Review
 | Key | Value Type | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `review_enabled` | Boolean | `false` | Enable the review prompt feature |
-| `review_min_good_sessions` | Number | `3` | "Good" events needed before prompting |
-| `review_max_bad_sessions` | Number | `2` | "Bad" events before disabling prompt |
+| `review_enabled` | Boolean | `true` | Enable the review prompt feature |
+| `review_min_good_sessions` | Number | `4` | "Good" events needed before prompting |
+| `review_max_bad_sessions` | Number | `5` | "Bad" events before disabling prompt |
 | `review_cooldown_days` | Number | `0` | Days to wait between prompts |
+
+### Feature Flags
+| Key | Value Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `feature_new_onboarding` | Boolean | `false` | Enable/Disable new onboarding flow |
+
+## Firebase JSON Template
+
+Copy this into the Firebase Remote Config JSON editor:
+
+```json
+{
+  "maintenance_enabled": false,
+  "maintenance_title": "Under Maintenance",
+  "maintenance_message": "We are currently performing maintenance. Please try again later.",
+  "force_update": false,
+  "minimum_supported_version": "1.0.0",
+  "latest_version": "3.0.0",
+  "update_title": "Update Required",
+  "update_message": "A newer version of the app is available.",
+  "update_url_android": "https://play.google.com/store/apps/details?id=com.technonext.envelopesaving",
+  "update_url_ios": "https://apps.apple.com/app/idYOUR_ID",
+  "feature_new_onboarding": false,
+  "review_enabled": true,
+  "review_min_good_sessions": 4,
+  "review_max_bad_sessions": 5,
+  "review_cooldown_days": 0
+}
+```
 
 ## Initialization
 

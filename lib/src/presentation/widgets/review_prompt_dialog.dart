@@ -15,17 +15,27 @@ Future<ReviewChoice> showReviewPromptDialog(
       title: Text(title),
       content: Text(message),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, ReviewChoice.decline),
-          child: const Text('No thanks'),
+        Row(
+          mainAxisSize: MainAxisSize.max,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, ReviewChoice.decline),
+              child: const Text('☹️', style: TextStyle(fontSize: 28)),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, ReviewChoice.later),
+              child: const Text('😐', style: TextStyle(fontSize: 28)),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, ReviewChoice.rate),
+              child: const Text('😍', style: TextStyle(fontSize: 28)),
+            ),
+          ],
         ),
         TextButton(
           onPressed: () => Navigator.pop(context, ReviewChoice.later),
           child: const Text('Remind me later'),
-        ),
-        ElevatedButton(
-          onPressed: () => Navigator.pop(context, ReviewChoice.rate),
-          child: const Text('Rate us'),
         ),
       ],
     ),

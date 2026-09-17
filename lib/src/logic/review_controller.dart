@@ -34,7 +34,7 @@ class ReviewController {
         if (await inAppReview.isAvailable()) {
           await inAppReview.requestReview();
         }
-        await reviewRepository.resetGoodSessionAndStamp();
+        await reviewRepository.declinePermanently();
         break;
       case ReviewChoice.later:
         await reviewRepository.incrementBadSessionAndStamp();
