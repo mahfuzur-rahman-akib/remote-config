@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:firebase_remote_config/firebase_remote_config.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -26,6 +25,9 @@ class AppRemoteConfig {
   RemoteConfigOrchestrator? _orchestrator;
   ReviewController? _reviewController;
 
+  bool _enableUpdateDialog = true;
+  bool _enableInAppReview = true;
+
   /// Returns true if the package has been successfully initialized.
   bool get isInitialized => _orchestrator != null;
 
@@ -35,11 +37,20 @@ class AppRemoteConfig {
   ///
   /// [minimumFetchInterval] defines the minimum time between fetches.
   /// [fetchTimeout] defines the timeout for fetching configuration.
+  ///
+  /// Selective initialization flags:
+  /// [enableUpdateDialog] if false, maintenance and update checks will be ignored.
+  /// [enableInAppReview] if false, the in-app review controller will not be initialized.
   Future<void> initialize({
     Duration minimumFetchInterval = const Duration(hours: 1),
     Duration fetchTimeout = const Duration(seconds: 10),
+    bool enableUpdateDialog = true,
+    bool enableInAppReview = true,
   }) async {
     if (_orchestrator != null) return;
+
+    _enableUpdateDialog = enableUpdateDialog;
+    _enableInAppReview = enableInAppReview;
 
     final dataSource = FirebaseRemoteConfigDataSource(
       FirebaseRemoteConfig.instance,
@@ -49,16 +60,22 @@ class AppRemoteConfig {
     await dataSource.initialize();
     
     final repository = RemoteConfigRepositoryImpl(dataSource);
-    _orchestrator = RemoteConfigOrchestrator(repository, dataSource: dataSource);
+    _orchestrator = RemoteConfigOrchestrator(
+      repository,
+      dataSource: dataSource,
+      enableUpdateDialog: _enableUpdateDialog,
+    );
     await _orchestrator!.init();
 
-    final prefs = await SharedPreferences.getInstance();
-    final reviewRepo = ReviewRepositoryImpl(ReviewLocalDataSource(prefs));
-    _reviewController = ReviewController(
-      reviewRepository: reviewRepo,
-      decisionEngine: const ReviewDecisionEngine(),
-      getReviewConfig: () => getConfig().review,
-    );
+    if (_enableInAppReview) {
+      final prefs = await SharedPreferences.getInstance();
+      final reviewRepo = ReviewRepositoryImpl(ReviewLocalDataSource(prefs));
+      _reviewController = ReviewController(
+        reviewRepository: reviewRepo,
+        decisionEngine: const ReviewDecisionEngine(),
+        getReviewConfig: () => getConfig().review,
+      );
+    }
   }
 
   /// Returns the current [AppConfig].
@@ -79,14 +96,16 @@ class AppRemoteConfig {
       _requireOrchestrator().checkStartup(currentVersion);
 
   /// Convenience method to get a feature flag.
-  bool getFlag(String key, {bool defaultValue = false}) =>
-      getConfig().features.flags[key] ?? defaultValue;
+  bool getFlag(String key, {bool defaultValue = false}) {
+    return getConfig().features.flags[key] ?? defaultValue;
+  }
 
   /// Records a successful user session event and evaluates if a review prompt should be shown.
   ///
   /// [context] is required to show the review prompt dialog.
   /// Returns `true` if a dialog was shown, `false` otherwise.
   Future<bool> recordGoodSession(BuildContext context) async {
+    if (!_enableInAppReview) return false;
     _requireOrchestrator();
     final controller = _reviewController;
     if (controller == null) return false;

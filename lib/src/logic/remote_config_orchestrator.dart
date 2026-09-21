@@ -13,12 +13,14 @@ import '../core/utils/update_checker.dart';
 class RemoteConfigOrchestrator {
   final RemoteConfigRepository repository;
   final FirebaseRemoteConfigDataSource? _dataSource;
+  final bool enableUpdateDialog;
   final _controller = StreamController<AppConfig>.broadcast();
   StreamSubscription? _rcUpdateSub;
 
   RemoteConfigOrchestrator(
     this.repository, {
     FirebaseRemoteConfigDataSource? dataSource,
+    this.enableUpdateDialog = true,
   }) : _dataSource = dataSource;
 
   /// Initializes the orchestrator and starts listening for realtime updates.
@@ -72,6 +74,7 @@ class RemoteConfigOrchestrator {
       repository: repository,
       currentVersion: currentVersion,
       updateChecker: const UpdateChecker(),
+      enableUpdateDialog: enableUpdateDialog,
     );
     return service.checkStatus();
   }

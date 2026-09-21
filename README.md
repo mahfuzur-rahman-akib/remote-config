@@ -91,8 +91,14 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp();
   
+  // Initialize all features (default)
   await AppRemoteConfig.instance.initialize(
     minimumFetchInterval: const Duration(hours: 1),
+  );
+
+  // OR: Initialize only In-App Review
+  await AppRemoteConfig.instance.initialize(
+    enableUpdateDialog: false,
   );
   
   runApp(const MyApp());

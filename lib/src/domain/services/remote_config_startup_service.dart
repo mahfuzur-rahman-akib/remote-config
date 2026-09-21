@@ -33,17 +33,26 @@ class RemoteConfigStartupService {
   final RemoteConfigRepository repository;
   final String currentVersion;
   final UpdateChecker _updateChecker;
+  final bool enableUpdateDialog;
 
   const RemoteConfigStartupService({
     required this.repository,
     required this.currentVersion,
     UpdateChecker updateChecker = const UpdateChecker(),
+    this.enableUpdateDialog = true,
   }) : _updateChecker = updateChecker;
 
   /// Evaluates the startup status by checking maintenance mode and update requirements.
   Future<RemoteConfigStartupResult> checkStatus() async {
     try {
       final config = await repository.fetchConfig();
+
+      if (!enableUpdateDialog) {
+        return RemoteConfigStartupResult(
+          RemoteConfigStartupStatus.ready,
+          config,
+        );
+      }
 
       if (config.maintenance.enabled) {
         return RemoteConfigStartupResult(
@@ -69,11 +78,13 @@ class RemoteConfigStartupService {
             config,
           );
         case UpdateStatus.none:
-          return RemoteConfigStartupResult(
-            RemoteConfigStartupStatus.ready,
-            config,
-          );
+          break;
       }
+
+      return RemoteConfigStartupResult(
+        RemoteConfigStartupStatus.ready,
+        config,
+      );
     } catch (_) {
       // Graceful fallback to ready state using cached/default config
       return RemoteConfigStartupResult(

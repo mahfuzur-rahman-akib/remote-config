@@ -103,6 +103,19 @@ Initialize the package once after `Firebase.initializeApp()`:
 ```dart
 await AppRemoteConfig.instance.initialize(
   minimumFetchInterval: const Duration(hours: 1),
+  // Optional: Selective initialization
+  enableUpdateDialog: true,
+  enableInAppReview: true,
+);
+```
+
+### Selective Initialization
+If your app only requires a subset of features (e.g., only In-App Review), you can disable others:
+
+```dart
+await AppRemoteConfig.instance.initialize(
+  enableUpdateDialog: false,
+  // enableInAppReview is true by default
 );
 ```
 
