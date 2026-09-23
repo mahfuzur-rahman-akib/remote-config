@@ -1,6 +1,6 @@
 # `app_remote_config` Documentation
 
-The `app_remote_config` package is a specialized local package designed to handle Firebase Remote Config operations, including maintenance modes, force/soft updates, and feature flag management. It is architected following Clean Architecture principles and is decoupled from any specific DI framework for maximum portability.
+The `app_remote_config` package is a specialized local package designed to handle Firebase Remote Config operations, including maintenance modes, force/soft updates, feature flag management, and in-app review prompting. It is architected for simplicity, using a singleton facade that removes the need for external Dependency Injection (DI) frameworks.
 
 ## Installation
 
@@ -10,265 +10,174 @@ Add the local package to your project's `pubspec.yaml`:
 dependencies:
   app_remote_config:
     path: packages/app_remote_config
-```
-
-Then run `flutter pub get` and, if using `injectable`, run the build runner to generate the DI code:
-
-```bash
-dart run build_runner build --delete-conflicting-outputs
+  shared_preferences: ^2.5.2
+  in_app_review: ^2.0.9
 ```
 
 ## Architecture
 
-The package follows a **Clean Architecture** structure and is **DI-agnostic** (it does not depend on `injectable` or `get_it` internally).
+The package follows a **Clean Architecture** structure and is **DI-free**. It exposes a single entry point via the `AppRemoteConfig` facade.
 
-*   **Core**: Centralized keys, defaults, and utilities like `SemanticVersion`.
-*   **Data**: Implementations of Firebase data sources and repositories.
-*   **Domain**: Pure business logic, including configuration entities and single-responsibility use cases.
-*   **Presentation**: Reusable UI components and helpers.
+*   **Core**: Centralized keys, defaults, and utilities.
+*   **Data**: Firebase and local storage (SharedPrefs) implementations.
+*   **Domain**: Pure business logic and entities.
+*   **Review**: Vertical slice for in-app review logic (internal).
+*   **Presentation**: Reusable UI components like `RemoteConfigGate`.
 
 ## Project Structure
 
 ```text
 packages/app_remote_config/
 ├── lib/
-│   ├── app_remote_config.dart          # Main entry point (exports)
+│   ├── app_remote_config.dart          # Public exports
 │   └── src/
-│       ├── core/
-│       │   ├── constants/
-│       │   │   ├── remote_config_defaults.dart
-│       │   │   └── remote_config_keys.dart
-│       │   ├── exceptions/
-│       │   │   └── remote_config_exception.dart
-│       │   └── utils/
-│       │       ├── semantic_version.dart
-│       │       └── update_checker.dart
-│       ├── data/
-│       │   ├── datasources/
-│       │   │   └── firebase_remote_config_datasource.dart
-│       │   ├── models/
-│       │   │   └── app_config_model.dart
-│       │   └── repositories/
-│       │       └── remote_config_repository_impl.dart
-│       ├── domain/
-│       │   ├── entities/
-│       │   │   ├── app_config.dart
-│       │   │   ├── feature_config.dart
-│       │   │   ├── maintenance_config.dart
-│       │   │   └── update_config.dart
-│       │   ├── repositories/
-│       │   │   └── remote_config_repository.dart
-│       │   ├── services/
-│       │   │   └── remote_config_startup_service.dart
-│       │   └── usecases/
-│       │       ├── check_maintenance_use_case.dart
-│       │       ├── check_update_use_case.dart
-│       │       ├── fetch_config_use_case.dart
-│       │       └── get_feature_flag_use_case.dart
-│       └── presentation/
-│           ├── remote_config_gate.dart
-│           └── remote_config_ui_helper.dart
+│       ├── app_remote_config_facade.dart # Main entry point
+│       ├── core/ ...
+│       ├── data/ ...
+│       ├── domain/ ...
+│       ├── presentation/ ...
+│       └── review/                     # In-app review logic (internal)
 ├── pubspec.yaml
 └── README.md
 ```
-
-## Requirements
-
-*   **Flutter SDK**: `^3.8.0` (Note: Uses `WillPopScope`, which is deprecated on Flutter 3.12+; see Technical Details).
-*   **Firebase Project**: Remote Config enabled in the Firebase Console.
-*   **Platform Configuration**: Valid `google-services.json` (Android) and `GoogleService-Info.plist` (iOS).
 
 ## Remote Config Schema
 
 Configure the following keys in your Firebase Remote Config console:
 
+### Maintenance & Updates
 | Key | Value Type | Default | Description |
 | :--- | :--- | :--- | :--- |
 | `maintenance_enabled` | Boolean | `false` | Enable/Disable maintenance mode |
 | `maintenance_title` | String | "Under Maintenance" | Title shown in maintenance UI |
-| `maintenance_message` | String | "..." | Message shown in maintenance UI |
+| `maintenance_message` | String | "We are currently performing maintenance..." | Message shown in maintenance UI |
 | `force_update` | Boolean | `false` | Manually trigger a mandatory update |
-| `minimum_supported_version` | String | "1.0.0" | Semantic version (x.y.z) required to run |
-| `latest_version` | String | "1.0.0" | Latest semantic version for soft updates |
-| `update_url_android` | String | "" | Play Store URL |
-| `update_url_ios` | String | "" | App Store URL |
-| `feature_*` | Boolean | `false` | Any key prefixed with `feature_` is collected automatically |
+| `minimum_supported_version` | String | "1.0.0" | Version (x.y.z) required to run |
+| `latest_version` | String | "3.0.0" | Latest version for soft updates |
+| `update_title` | String | "Update Required" | Title shown in update nudge |
+| `update_message` | String | "A newer version of the app is available." | Message shown in update nudge |
+| `update_url_android` | String | "https://play.google.com/store/apps/details?id=com.technonext.envelopesaving" | Play Store URL |
+| `update_url_ios` | String | "https://apps.apple.com/app/idYOUR_ID" | App Store URL |
 
-## Dependency Injection (DI)
+### In-App Review
+| Key | Value Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `review_enabled` | Boolean | `true` | Enable the review prompt feature |
+| `review_min_good_sessions` | Number | `4` | "Good" events needed before prompting |
+| `review_max_bad_sessions` | Number | `5` | "Bad" events before disabling prompt |
+| `review_cooldown_days` | Number | `0` | Days to wait between prompts |
 
-Since the package is DI-agnostic, you must register its components in your application's DI container.
+### Feature Flags
+| Key | Value Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `feature_new_onboarding` | Boolean | `false` | Enable/Disable new onboarding flow |
 
-### Using `injectable` (Example)
+## Firebase JSON Template
 
-In your `module.dart`:
+Copy this into the Firebase Remote Config JSON editor:
 
-```dart
-import 'package:app_remote_config/app_remote_config.dart' as arc;
-
-@module
-abstract class MyRemoteConfigModule {
-  @singleton
-  FirebaseRemoteConfig get firebaseRemoteConfig => FirebaseRemoteConfig.instance;
-
-  @singleton
-  arc.UpdateChecker get updateChecker => const arc.UpdateChecker();
-
-  @singleton
-  arc.FirebaseRemoteConfigDataSource dataSource(FirebaseRemoteConfig rc) =>
-      arc.FirebaseRemoteConfigDataSource(rc, minimumFetchInterval: const Duration(hours: 1));
-
-  @singleton
-  arc.RemoteConfigRepository repository(arc.FirebaseRemoteConfigDataSource ds) =>
-      arc.RemoteConfigRepositoryImpl(ds);
-
-  @singleton
-  arc.RemoteConfigStartupService startupService(
-    arc.RemoteConfigRepository repo,
-    arc.UpdateChecker checker,
-    PackageInfo packageInfo,
-  ) =>
-      arc.RemoteConfigStartupService(
-        repository: repo,
-        currentVersion: packageInfo.version,
-        updateChecker: checker,
-      );
-
-  // Optional: Standalone use cases for piecemeal checks or manual refresh
-  @singleton
-  arc.FetchConfigUseCase fetchConfigUseCase(arc.RemoteConfigRepository repo) =>
-      arc.FetchConfigUseCase(repo);
-
-  @singleton
-  arc.CheckMaintenanceUseCase checkMaintenanceUseCase(arc.RemoteConfigRepository repo) =>
-      arc.CheckMaintenanceUseCase(repo);
-
-  @singleton
-  arc.CheckUpdateUseCase checkUpdateUseCase(
-    arc.RemoteConfigRepository repo,
-    arc.UpdateChecker checker,
-  ) =>
-      arc.CheckUpdateUseCase(repo, updateChecker: checker);
-
-  @singleton
-  arc.GetFeatureFlagUseCase getFeatureFlagUseCase(arc.RemoteConfigRepository repo) =>
-      arc.GetFeatureFlagUseCase(repo);
+```json
+{
+  "maintenance_enabled": false,
+  "maintenance_title": "Under Maintenance",
+  "maintenance_message": "We are currently performing maintenance. Please try again later.",
+  "force_update": false,
+  "minimum_supported_version": "1.0.0",
+  "latest_version": "3.0.0",
+  "update_title": "Update Required",
+  "update_message": "A newer version of the app is available.",
+  "update_url_android": "https://play.google.com/store/apps/details?id=com.technonext.envelopesaving",
+  "update_url_ios": "https://apps.apple.com/app/idYOUR_ID",
+  "feature_new_onboarding": false,
+  "review_enabled": true,
+  "review_min_good_sessions": 4,
+  "review_max_bad_sessions": 5,
+  "review_cooldown_days": 0
 }
 ```
 
-### Manual Wiring (No DI Framework)
+## Initialization
+
+Initialize the package once after `Firebase.initializeApp()`:
 
 ```dart
-final dataSource = arc.FirebaseRemoteConfigDataSource(FirebaseRemoteConfig.instance);
-final repository = arc.RemoteConfigRepositoryImpl(dataSource);
-final startupService = arc.RemoteConfigStartupService(
-  repository: repository,
-  currentVersion: '1.0.0',
+await AppRemoteConfig.instance.initialize(
+  minimumFetchInterval: const Duration(hours: 1),
+  // Optional: Selective initialization
+  enableUpdateDialog: true,
+  enableInAppReview: true,
 );
 ```
 
-## Detailed Usage
-
-### 1. Using BLoC/Cubit (Recommended)
-
-Delegate the startup logic to `RemoteConfigStartupService` to ensure a consistent flow.
+### Selective Initialization
+If your app only requires a subset of features (e.g., only In-App Review), you can disable others:
 
 ```dart
-@singleton
-class RemoteConfigCubit extends Cubit<RemoteConfigState> {
-  final RemoteConfigStartupService _service;
+await AppRemoteConfig.instance.initialize(
+  enableUpdateDialog: false,
+  // enableInAppReview is true by default
+);
+```
 
-  RemoteConfigCubit(this._service) : super(const RemoteConfigState());
+## Usage
 
-  Future<void> init() async {
-    emit(state.copyWith(status: const BaseStatus.loading()));
+### 1. Startup Check
+Check for maintenance or updates during app launch:
 
-    final result = await _service.checkStatus();
-
-    emit(state.copyWith(
-      status: const BaseStatus.success(),
-      config: result.config,
-      startupStatus: result.status,
-    ));
-  }
+```dart
+final result = await AppRemoteConfig.instance.checkStartup(packageInfo.version);
+if (result.status == RemoteConfigStartupStatus.maintenance) {
+  // Show maintenance screen
 }
 ```
 
-### 2. Using `RemoteConfigGate` (Drop-in UI)
+### 2. Feature Flags
+Access any key from Remote Config as a boolean flag:
 
-For a quick "gate" that blocks the app during loading, maintenance, or force updates:
+```dart
+if (AppRemoteConfig.instance.getFlag('new_feature_enabled')) {
+  // ...
+}
+```
+
+### 3. In-App Review
+Trigger a "good" event (e.g., successful purchase, finished level). The package automatically evaluates if it should show the rating prompt based on Remote Config thresholds.
+
+```dart
+// Returns true if the prompt was shown
+await AppRemoteConfig.instance.recordGoodSession(context);
+```
+
+### 4. `RemoteConfigGate` (UI Wrapper)
+Use the `RemoteConfigGate` to automatically handle maintenance and update dialogs:
 
 ```dart
 RemoteConfigGate(
-  repository: injector<RemoteConfigRepository>(),
-  currentVersion: '1.0.0',
-  loadingView: CircularProgressIndicator(),
-  child: MainAppScreen(),
-  onReady: (config) => print('App initialized with: ${config.features.flags.length} flags'),
+  status: startupStatus,
+  config: appConfig,
+  navigatorKey: myNavigatorKey,
+  child: MyAppHome(),
 )
-```
-
-### 3. UI Helpers
-
-For custom startup flows where you don't want to use `RemoteConfigGate`'s full-screen UI, you can trigger individual dialogs manually.
-
-```dart
-// Show a non-dismissible maintenance dialog
-RemoteConfigUIHelper.showMaintenanceDialog(
-  context,
-  config: state.config!.maintenance,
-);
-
-// Show an update dialog (force or soft)
-RemoteConfigUIHelper.showUpdateDialog(
-  context,
-  config: state.config!.update,
-  isForceUpdate: true,
-);
-```
-
-### 4. Feature Flags
-
-Access feature flags via `GetFeatureFlagUseCase`. You can use typed wrappers for built-in flags or generic access for project-specific flags.
-
-```dart
-final featureFlags = injector<GetFeatureFlagUseCase>();
-
-// Generic access (works for any 'feature_*' key in Firebase)
-if (featureFlags.getFlag('feature_my_custom_flag')) {
-  // ...
-}
-
-// Typed convenience wrappers for standard package flags
-if (featureFlags.isNewHomeEnabled()) {
-  // ...
-}
 ```
 
 ## Technical Details
 
-### Fetch & Fallback
-*   **Fetch Interval**: Configurable via `FirebaseRemoteConfigDataSource(rc, minimumFetchInterval: ...)`.
-*   **Fallback**: If `fetchConfig()` throws — including on first launch before any successful fetch — the startup flow falls back to `repository.config`, which is the last successfully parsed config, or `AppConfig.empty()` if none has ever succeeded. Consumers should treat `ready` status as **"safe to proceed"**, not "guaranteed live config."
-
-### Version Comparison
-The `SemanticVersion` utility parses `x.y.z` strings.
-> [!CAUTION]
-> It currently only handles numeric triplets. Build numbers (`+1`) and pre-release tags (`-beta`) are **not** supported and may cause incorrect comparison results.
-
-### Compatibility
-*   **PopScope**: The package currently uses `WillPopScope` for compatibility with Flutter `^3.8.0`. For projects on Flutter `3.12+`, `WillPopScope` is deprecated and should ideally be replaced with `PopScope` if upgrading the package's minimum SDK version.
-
-## Testing & Mocking
-
-The package's architecture makes it easy to mock configuration for unit and widget tests.
+### Real-time Updates
+The package automatically listens for Firebase Remote Config real-time updates and refreshes the internal state. You can watch for these changes:
 
 ```dart
-class MockRemoteConfigRepository extends Mock implements RemoteConfigRepository {}
+AppRemoteConfig.instance.watchConfig().listen((config) {
+  print('Config updated: ${config.features.flags}');
+});
+```
 
-final mockRepo = MockRemoteConfigRepository();
-when(() => mockRepo.config).thenReturn(AppConfig(
-  maintenance: MaintenanceConfig(enabled: true, title: 'Mock', message: '...'),
-  update: UpdateConfig.empty(),
-  features: FeatureConfig(flags: {'feature_test': true}),
-));
+### Local Persistence
+Review state (session counts, decline status) is persisted locally using `shared_preferences`.
+
+### Testing
+Use the debug injection methods to provide mock implementations in tests:
+
+```dart
+AppRemoteConfig.instance.debugInjectCore(mockCore);
+AppRemoteConfig.instance.debugInjectReviewController(mockController);
 ```

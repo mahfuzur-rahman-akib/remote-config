@@ -13,5 +13,10 @@ abstract final class RemoteConfigDefaults {
         RemoteConfigKeys.updateMessage: 'A newer version of the app is available.',
         RemoteConfigKeys.updateUrlAndroid: '',
         RemoteConfigKeys.updateUrlIos: '',
+
+        RemoteConfigKeys.reviewEnabled: false,
+        RemoteConfigKeys.reviewMinGoodSessions: 3,
+        RemoteConfigKeys.reviewMaxBadSessions: 2,
+        RemoteConfigKeys.reviewCooldownDays: 0,
       };
 }

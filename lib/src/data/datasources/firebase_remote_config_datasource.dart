@@ -47,4 +47,9 @@ class FirebaseRemoteConfigDataSource {
   String getString(String key) => _remoteConfig.getString(key);
   int getInt(String key) => _remoteConfig.getInt(key);
   double getDouble(String key) => _remoteConfig.getDouble(key);
+
+  Map<String, bool> getAllFlags() {
+    final all = _remoteConfig.getAll();
+    return all.map((key, value) => MapEntry(key, value.asBool()));
+  }
 }
